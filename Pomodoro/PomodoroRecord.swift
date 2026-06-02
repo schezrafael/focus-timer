@@ -13,18 +13,21 @@ struct PomodoroRecord: Identifiable, Codable, Equatable {
     let duration: Int
     let sessionType: SessionType
     let comment: String?
+    let focusRating: Int?
 
     init(
         id: UUID = UUID(),
         completedAt: Date = Date(),
         duration: Int,
         sessionType: SessionType,
-        comment: String? = nil
+        comment: String? = nil,
+        focusRating: Int? = nil
     ) {
         self.id = id
         self.completedAt = completedAt
         self.duration = duration
         self.sessionType = sessionType
         self.comment = comment
+        self.focusRating = focusRating
     }
 }

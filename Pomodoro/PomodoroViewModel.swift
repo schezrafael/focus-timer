@@ -30,17 +30,17 @@ enum SessionType: String, CaseIterable, Identifiable, Codable {
 @MainActor
 final class PomodoroViewModel: ObservableObject {
     @Published var currentSession: SessionType = .work
-    @Published var timeRemaining: Int = 25 * 60
+    @Published var timeRemaining: Int = 1 * 60
     @Published var isRunning: Bool = false
     @Published var completedPomodoros: Int = 0
     @Published private(set) var history: [PomodoroRecord] = []
-    @Published private(set) var recordAwaitingComment: PomodoroRecord?
+    @Published private(set) var recordAwaitingReview: PomodoroRecord?
 
     private let historyStore: PomodoroHistoryStore
     private var timer: Timer?
     private var sessionEndDate: Date?
     
-    let workDuration = 25 * 60
+    let workDuration = 1 * 60
     let shortBreakDuration = 5 * 60
     let longBreakDuration = 15 * 60
 
@@ -113,16 +113,18 @@ final class PomodoroViewModel: ObservableObject {
     func clearHistory() {
         history = []
         completedPomodoros = 0
-        recordAwaitingComment = nil
+        recordAwaitingReview = nil
         historyStore.save(history)
     }
 
-    func saveCommentForAwaitingRecord(_ comment: String) {
+    func saveReviewForAwaitingRecord(comment: String, focusRating: Int) {
+        guard (1...5).contains(focusRating) else { return }
+
         guard
-            let record = recordAwaitingComment,
+            let record = recordAwaitingReview,
             let index = history.firstIndex(where: { $0.id == record.id })
         else {
-            recordAwaitingComment = nil
+            recordAwaitingReview = nil
             return
         }
 
@@ -132,15 +134,12 @@ final class PomodoroViewModel: ObservableObject {
             completedAt: record.completedAt,
             duration: record.duration,
             sessionType: record.sessionType,
-            comment: trimmedComment.isEmpty ? nil : trimmedComment
+            comment: trimmedComment.isEmpty ? nil : trimmedComment,
+            focusRating: focusRating
         )
 
-        recordAwaitingComment = nil
+        recordAwaitingReview = nil
         historyStore.save(history)
-    }
-
-    func skipCommentForAwaitingRecord() {
-        recordAwaitingComment = nil
     }
     
     private func tick () {
@@ -197,7 +196,7 @@ final class PomodoroViewModel: ObservableObject {
         )
 
         history.insert(record, at: 0)
-        recordAwaitingComment = record
+        recordAwaitingReview = record
         historyStore.save(history)
     }
 }

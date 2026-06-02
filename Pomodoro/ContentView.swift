@@ -11,6 +11,7 @@ struct ContentView: View {
     
     @StateObject private var viewModel = PomodoroViewModel()
     @State private var completionComment = ""
+    @State private var focusRating: Int?
     
     var body: some View {
         VStack(spacing: 24) {
@@ -58,19 +59,16 @@ struct ContentView: View {
         .frame(minWidth: 520, minHeight: 520)
         .sheet(
             isPresented: Binding(
-                get: { viewModel.recordAwaitingComment != nil },
-                set: { isPresented in
-                    if !isPresented {
-                        viewModel.skipCommentForAwaitingRecord()
-                    }
-                }
+                get: { viewModel.recordAwaitingReview != nil },
+                set: { _ in }
             )
         ) {
-            completionCommentSheet
+            completionReviewSheet
         }
-        .onChange(of: viewModel.recordAwaitingComment?.id) { _, newRecordID in
+        .onChange(of: viewModel.recordAwaitingReview?.id) { _, newRecordID in
             if newRecordID != nil {
                 completionComment = ""
+                focusRating = nil
             }
         }
     }
@@ -103,6 +101,11 @@ struct ContentView: View {
                             Text(record.completedAt.formatted(date: .abbreviated, time: .shortened))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            if let focusRating = record.focusRating {
+                                Text("Focus: \(focusRating)/5")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                             if let comment = record.comment, !comment.isEmpty {
                                 Text(comment)
                                     .font(.caption)
@@ -121,10 +124,32 @@ struct ContentView: View {
         }
     }
 
-    private var completionCommentSheet: some View {
+    private var completionReviewSheet: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Pomodoro Completed")
                 .font(.headline)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("How focused were you?")
+                    .foregroundStyle(.secondary)
+
+                Picker("Focus rating", selection: $focusRating) {
+                    Text("1").tag(Int?.some(1))
+                    Text("2").tag(Int?.some(2))
+                    Text("3").tag(Int?.some(3))
+                    Text("4").tag(Int?.some(4))
+                    Text("5").tag(Int?.some(5))
+                }
+                .pickerStyle(.segmented)
+
+                HStack {
+                    Text("Low focus")
+                    Spacer()
+                    Text("High focus")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
 
             Text("What did you work on?")
                 .foregroundStyle(.secondary)
@@ -138,23 +163,25 @@ struct ContentView: View {
                 }
 
             HStack {
-                Button("Skip") {
-                    completionComment = ""
-                    viewModel.skipCommentForAwaitingRecord()
-                }
-
                 Spacer()
 
                 Button("Save") {
-                    viewModel.saveCommentForAwaitingRecord(completionComment)
+                    guard let focusRating else { return }
+                    viewModel.saveReviewForAwaitingRecord(
+                        comment: completionComment,
+                        focusRating: focusRating
+                    )
                     completionComment = ""
+                    self.focusRating = nil
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
+                .disabled(focusRating == nil)
             }
         }
         .padding(24)
         .frame(width: 420)
+        .interactiveDismissDisabled(viewModel.recordAwaitingReview != nil)
     }
 
     private func color (for session: SessionType) -> Color {
