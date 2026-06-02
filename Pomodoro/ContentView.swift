@@ -31,8 +31,11 @@ struct ContentView: View {
                 .font(.system(size: 72, weight: .bold, design: .rounded))
                 .monospacedDigit()
             
-            Text("Completed Pomodoros \(viewModel.completedPomodoros)")
-                .foregroundStyle(.secondary)
+            VStack(spacing: 4) {
+                Text("Completed Pomodoros \(viewModel.completedPomodoros)")
+                Text("Today: \(viewModel.completedPomodorosToday)")
+            }
+            .foregroundStyle(.secondary)
             
             HStack(spacing: 12) {
                 Button(viewModel.isRunning ? "Pause" : "Start"){
@@ -45,11 +48,55 @@ struct ContentView: View {
                 }
                 .buttonStyle(.bordered)
             }
+            
+            Divider()
+            
+            historySection
         }
         .padding(30)
-        .frame(minWidth: 450, minHeight: 320)
+        .frame(minWidth: 520, minHeight: 520)
     }
     
+    private var historySection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("History")
+                    .font(.headline)
+                Spacer()
+                if !viewModel.history.isEmpty {
+                    Button("Clear") {
+                        viewModel.clearHistory()
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            
+            if viewModel.history.isEmpty {
+                Text("No completed pomodoros yet.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                List(viewModel.history.prefix(10)) { record in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(record.sessionType.title)
+                                .font(.subheadline)
+                                .bold()
+                            Text(record.completedAt.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("\(record.duration / 60) min")
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .frame(height: 180)
+            }
+        }
+    }
+
     private func color (for session: SessionType) -> Color {
         switch session {
         case .work:
