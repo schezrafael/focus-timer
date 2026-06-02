@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import UserNotifications
 internal import Combine
 
 enum SessionType: String, CaseIterable, Identifiable {
@@ -93,16 +94,23 @@ final class PomodoViewModel: ObservableObject {
     private func moveToNextSession() {
         pauseTimer()
         
-        if currentSession == .work {
+        let completedSession = currentSession
+        let nextSession: SessionType
+        
+        if completedSession == .work {
             completedPomodoros += 1
-            if completedPomodoros.isMultiple(of: 4) {
-                currentSession = .longBreak
-            } else {
-                currentSession = .shortBreak
-            }
+            nextSession = completedPomodoros.isMultiple(of: 4) ? .longBreak : .shortBreak
         } else {
-            currentSession = .work
+            nextSession = .work
         }
+        
+        currentSession = nextSession
+        timeRemaining = duration(for: nextSession)
+        
+        PomodoroNotificationManager.shared.sendTimerFinishedNotification(
+            for: completedSession,
+            nextSession: nextSession
+        )
     }
     
     private func duration(for session: SessionType) -> Int {

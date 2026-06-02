@@ -12,6 +12,9 @@ struct PomodoroApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .onAppear {
+                    PomodoroNotificationManager.shared.requestAuthorization()
+                }
         }
     }
 }
