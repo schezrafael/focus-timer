@@ -34,6 +34,7 @@ final class PomodoroViewModel: ObservableObject {
     @Published var isRunning: Bool = false
     @Published var completedPomodoros: Int = 0
     @Published private(set) var history: [PomodoroRecord] = []
+    @Published private(set) var recordAwaitingComment: PomodoroRecord?
 
     private let historyStore: PomodoroHistoryStore
     private var timer: Timer?
@@ -112,7 +113,34 @@ final class PomodoroViewModel: ObservableObject {
     func clearHistory() {
         history = []
         completedPomodoros = 0
+        recordAwaitingComment = nil
         historyStore.save(history)
+    }
+
+    func saveCommentForAwaitingRecord(_ comment: String) {
+        guard
+            let record = recordAwaitingComment,
+            let index = history.firstIndex(where: { $0.id == record.id })
+        else {
+            recordAwaitingComment = nil
+            return
+        }
+
+        let trimmedComment = comment.trimmingCharacters(in: .whitespacesAndNewlines)
+        history[index] = PomodoroRecord(
+            id: record.id,
+            completedAt: record.completedAt,
+            duration: record.duration,
+            sessionType: record.sessionType,
+            comment: trimmedComment.isEmpty ? nil : trimmedComment
+        )
+
+        recordAwaitingComment = nil
+        historyStore.save(history)
+    }
+
+    func skipCommentForAwaitingRecord() {
+        recordAwaitingComment = nil
     }
     
     private func tick () {
@@ -169,6 +197,7 @@ final class PomodoroViewModel: ObservableObject {
         )
 
         history.insert(record, at: 0)
+        recordAwaitingComment = record
         historyStore.save(history)
     }
 }
