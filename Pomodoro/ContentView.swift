@@ -9,11 +9,11 @@ import SwiftUI
 
 struct ContentView: View {
     
-    @StateObject private var viewModel = PomodoViewModel()
+    @StateObject private var viewModel = PomodoroViewModel()
     
     var body: some View {
         VStack(spacing: 24) {
-            Text("Pomodo Timer")
+            Text("Pomodoro Timer")
                 .font(.largeTitle)
                 .bold()
             
@@ -76,7 +76,7 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                List(viewModel.history.prefix(10)) { record in
+                List(viewModel.recentHistory) { record in
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(record.sessionType.title)

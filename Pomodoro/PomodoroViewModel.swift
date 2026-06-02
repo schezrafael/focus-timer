@@ -1,13 +1,12 @@
 //
-//  PomodoViewModel.swift
+//  PomodoroViewModel.swift
 //  Pomodoro
 //
 //  Created by Rafael Fernandez Sanchez on 30/05/26.
 //
 
 import Foundation
-import UserNotifications
-internal import Combine
+import Combine
 
 enum SessionType: String, CaseIterable, Identifiable, Codable {
     case work
@@ -29,7 +28,7 @@ enum SessionType: String, CaseIterable, Identifiable, Codable {
 }
 
 @MainActor
-final class PomodoViewModel: ObservableObject {
+final class PomodoroViewModel: ObservableObject {
     @Published var currentSession: SessionType = .work
     @Published var timeRemaining: Int = 25 * 60
     @Published var isRunning: Bool = false
@@ -38,19 +37,20 @@ final class PomodoViewModel: ObservableObject {
 
     private let historyStore: PomodoroHistoryStore
     private var timer: Timer?
+    private var sessionEndDate: Date?
     
     let workDuration = 25 * 60
     let shortBreakDuration = 5 * 60
     let longBreakDuration = 15 * 60
-    
-    init(historyStore: PomodoroHistoryStore = PomodoroHistoryStore()) {
 
+    convenience init() {
+        self.init(historyStore: PomodoroHistoryStore())
+    }
+
+    init(historyStore: PomodoroHistoryStore) {
         self.historyStore = historyStore
-
-        self.history = historyStore.load()
-
-        self.completedPomodoros = history.filter { $0.sessionType == .work }.count
-
+        history = historyStore.load().sorted { $0.completedAt > $1.completedAt }
+        completedPomodoros = history.filter { $0.sessionType == .work }.count
     }
     
     var timerText: String {
@@ -58,23 +58,16 @@ final class PomodoViewModel: ObservableObject {
         let seconds = timeRemaining % 60
         return String(format: "%02d:%02d", minutes, seconds)
     }
-    
+
     var completedPomodorosToday: Int {
-
         history.filter { record in
-
             record.sessionType == .work &&
-
-            Calendar.current.isDateInToday(record.completedAt)
-
+                Calendar.current.isDateInToday(record.completedAt)
         }.count
-
     }
 
     var recentHistory: [PomodoroRecord] {
-
-        Array(history.sorted { $0.completedAt > $1.completedAt }.prefix(10))
-
+        Array(history.prefix(10))
     }
     
     func startPauseTimer(){
@@ -89,16 +82,19 @@ final class PomodoViewModel: ObservableObject {
         isRunning =  false
         timer?.invalidate()
         timer = nil
+        sessionEndDate = nil
     }
     
     func startTimer() {
         guard !isRunning else { return }
         
         isRunning = true
+        sessionEndDate = Date().addingTimeInterval(TimeInterval(timeRemaining))
         
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            self.tick()
+            Task { @MainActor [weak self] in
+                self?.tick()
+            }
         }
     }
     
@@ -112,21 +108,22 @@ final class PomodoViewModel: ObservableObject {
         currentSession = session
         timeRemaining = duration(for: session)
     }
-    
+
     func clearHistory() {
-
         history = []
-
         completedPomodoros = 0
-
         historyStore.save(history)
-
     }
     
     private func tick () {
-        if timeRemaining > 0 {
-            timeRemaining -= 1
-        } else {
+        guard let sessionEndDate else {
+            pauseTimer()
+            return
+        }
+
+        timeRemaining = max(0, Int(ceil(sessionEndDate.timeIntervalSinceNow)))
+
+        if timeRemaining == 0 {
             moveToNextSession()
         }
     }
@@ -137,30 +134,21 @@ final class PomodoViewModel: ObservableObject {
         let completedSession = currentSession
         let nextSession: SessionType
         
-        //if completedSession == .work {
-        //    completedPomodoros += 1
-        //    nextSession = completedPomodoros.isMultiple(of: 4) ? .longBreak : .shortBreak
-        //} else {
-        //    nextSession = .work
-        //}
-        
-        //currentSession = nextSession
-        //timeRemaining = duration(for: nextSession)
-        
-        //PomodoroNotificationManager.shared.sendTimerFinishedNotification(
-        //    for: completedSession,
-        //    nextSession: nextSession
-        //)
-        
         if completedSession == .work {
-
             addCompletedPomodoroRecord()
-
             completedPomodoros = history.filter { $0.sessionType == .work }.count
-
             nextSession = completedPomodoros.isMultiple(of: 4) ? .longBreak : .shortBreak
-
+        } else {
+            nextSession = .work
         }
+        
+        currentSession = nextSession
+        timeRemaining = duration(for: nextSession)
+        
+        PomodoroNotificationManager.shared.sendTimerFinishedNotification(
+            for: completedSession,
+            nextSession: nextSession
+        )
     }
     
     private func duration(for session: SessionType) -> Int {
@@ -175,18 +163,12 @@ final class PomodoViewModel: ObservableObject {
     }
 
     private func addCompletedPomodoroRecord() {
-
         let record = PomodoroRecord(
-
             duration: workDuration,
-
             sessionType: .work
-
         )
 
         history.insert(record, at: 0)
-
         historyStore.save(history)
-
     }
 }
