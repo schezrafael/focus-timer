@@ -30,7 +30,7 @@ enum SessionType: String, CaseIterable, Identifiable, Codable {
 @MainActor
 final class PomodoroViewModel: ObservableObject {
     @Published var currentSession: SessionType = .work
-    @Published var timeRemaining: Int = 1 * 60
+    @Published var timeRemaining: Int = 25 * 60
     @Published var isRunning: Bool = false
     @Published var completedPomodoros: Int = 0
     @Published private(set) var history: [PomodoroRecord] = []
@@ -40,7 +40,7 @@ final class PomodoroViewModel: ObservableObject {
     private var timer: Timer?
     private var sessionEndDate: Date?
     
-    let workDuration = 1 * 60
+    let workDuration = 25 * 60
     let shortBreakDuration = 5 * 60
     let longBreakDuration = 15 * 60
 

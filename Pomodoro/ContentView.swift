@@ -9,11 +9,33 @@ import SwiftUI
 
 struct ContentView: View {
     
-    @StateObject private var viewModel = PomodoroViewModel()
+    @ObservedObject var viewModel: PomodoroViewModel
     @State private var completionComment = ""
     @State private var focusRating: Int?
     
     var body: some View {
+        ScrollView {
+            mainContent
+                .padding(30)
+        }
+        .frame(minWidth: 520, minHeight: 580)
+        .sheet(
+            isPresented: Binding(
+                get: { viewModel.recordAwaitingReview != nil },
+                set: { _ in }
+            )
+        ) {
+            completionReviewSheet
+        }
+        .onChange(of: viewModel.recordAwaitingReview?.id) { _, newRecordID in
+            if newRecordID != nil {
+                completionComment = ""
+                focusRating = nil
+            }
+        }
+    }
+
+    private var mainContent: some View {
         VStack(spacing: 24) {
             Text("Pomodoro Timer")
                 .font(.largeTitle)
@@ -55,22 +77,7 @@ struct ContentView: View {
             
             historySection
         }
-        .padding(30)
-        .frame(minWidth: 520, minHeight: 520)
-        .sheet(
-            isPresented: Binding(
-                get: { viewModel.recordAwaitingReview != nil },
-                set: { _ in }
-            )
-        ) {
-            completionReviewSheet
-        }
-        .onChange(of: viewModel.recordAwaitingReview?.id) { _, newRecordID in
-            if newRecordID != nil {
-                completionComment = ""
-                focusRating = nil
-            }
-        }
+        .frame(maxWidth: .infinity)
     }
     
     private var historySection: some View {
@@ -197,5 +204,5 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView()
+    ContentView(viewModel: PomodoroViewModel())
 }
